@@ -5,9 +5,17 @@ import { useDebounceFn } from "@vueuse/core"
 import AppInput from "../ui/input/Input.vue"
 import UnitPriceCalculator from "./UnitPriceCalculator.vue"
 import { formatCurrency } from "@/composables/formatHelpers"
+import {
+    formatPackageSize,
+    packageCount,
+    round4,
+} from "@/composables/productHelpers"
 
 const unitPrice = defineModel<number>("unitPrice", { default: 0 })
 const quantity = defineModel<number>("quantity", { default: 0 })
+const packageSize = defineModel<number | null>("packageSize", {
+    default: null,
+})
 const checked = defineModel<boolean>("checked")
 
 const props = defineProps<{
@@ -15,9 +23,28 @@ const props = defineProps<{
     unit?: string | null
 }>()
 
-const updateQuantity = (newQuantity: number) => {
-    if (newQuantity <= 0) return
-    quantity.value = newQuantity
+// ── Packages ──────────────────────────────────────────────────────────────────
+// Items bought in packages are counted and priced per package (5 × 22 g at
+// $16 each), while the models keep the quantity and price per kg or L.
+
+const size = computed(() => (props.unit && packageSize.value) || null)
+
+const packageLabel = computed(() =>
+    size.value && props.unit ? formatPackageSize(size.value, props.unit) : ""
+)
+
+const count = computed(() =>
+    size.value ? packageCount(quantity.value, size.value) : quantity.value
+)
+
+const updateCount = (newCount: number) => {
+    if (newCount <= 0) return
+    quantity.value = size.value ? round4(newCount * size.value) : newCount
+}
+
+// Cents hide the rounding of the price per kg: 727.2727 × 0.022 → 16
+function toPackagePrice(price: number): number {
+    return size.value ? Math.round(price * size.value * 100) / 100 : price
 }
 
 const total = computed(() => {
@@ -27,7 +54,7 @@ const total = computed(() => {
 })
 
 const lastPriceFormatted = computed(() =>
-    props.lastPrice ? formatCurrency(props.lastPrice) : ""
+    props.lastPrice ? formatCurrency(toPackagePrice(props.lastPrice)) : ""
 )
 
 const editCount = ref(false)
@@ -52,13 +79,13 @@ function handleSubmit(e: Event) {
 }
 
 function handleUpdateQuantity(quantityInput: HTMLInputElement) {
-    const quantity = quantityInput.valueAsNumber
+    const newCount = quantityInput.valueAsNumber
 
-    if (Number.isNaN(quantity)) {
+    if (Number.isNaN(newCount)) {
         return
     }
 
-    updateQuantity(quantity)
+    updateCount(newCount)
     editCount.value = false
 }
 
@@ -69,18 +96,23 @@ const handleMaybeChecked = useDebounceFn(function handleMaybeChecked() {
 function handleUnitPriceInput(e: Event) {
     const value = (e.target as HTMLInputElement).valueAsNumber
 
-    unitPrice.value = Number.isNaN(value) ? 0 : Math.max(0, value)
+    const price = Number.isNaN(value) ? 0 : Math.max(0, value)
+
+    unitPrice.value = size.value ? round4(price / size.value) : price
 }
 
 function handleApplyCalculated({
     unitPrice: calculatedPrice,
     quantity: calculatedQuantity,
+    packageSize: calculatedPackageSize,
 }: {
     unitPrice: number
     quantity: number
+    packageSize: number | null
 }) {
     unitPrice.value = calculatedPrice
     quantity.value = calculatedQuantity
+    packageSize.value = calculatedPackageSize
     handleMaybeChecked()
 }
 </script>
@@ -101,7 +133,7 @@ function handleApplyCalculated({
             <!-- Line total lives here, not inside the price input, so it never
                  overlaps the typed price or the unit suffix -->
             <span
-                v-if="total && quantity !== 1"
+                v-if="total && count !== 1"
                 class="shrink-0 text-sm tabular-nums text-muted-foreground"
                 >{{ formatCurrency(total) }}</span
             >
@@ -114,9 +146,9 @@ function handleApplyCalculated({
                 <button
                     type="button"
                     class="size-9 rounded bg-secondary disabled:opacity-30 disabled:cursor-not-allowed p-1.5"
-                    @click="updateQuantity(Math.ceil(quantity - 1))"
-                    @contextmenu.prevent="context(() => updateQuantity(1))"
-                    :disabled="quantity <= 1"
+                    @click="updateCount(Math.ceil(count - 1))"
+                    @contextmenu.prevent="context(() => updateCount(1))"
+                    :disabled="count <= 1"
                 >
                     <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -137,8 +169,12 @@ function handleApplyCalculated({
                     class="px-1 text-center tabular-nums select-none"
                     @contextmenu.prevent="context(() => (editCount = true))"
                 >
-                    {{ quantity }}<span
-                        v-if="unit"
+                    {{ count }}<span
+                        v-if="packageLabel"
+                        class="block text-xs text-muted-foreground whitespace-nowrap"
+                        >× {{ packageLabel }}</span
+                    ><span
+                        v-else-if="unit"
                         class="text-xs text-muted-foreground"
                         >{{ " " + unit }}</span
                     >
@@ -146,7 +182,7 @@ function handleApplyCalculated({
                 <button
                     type="button"
                     class="size-9 rounded bg-primary text-background p-1.5"
-                    @click="updateQuantity(Math.floor(quantity + 1))"
+                    @click="updateCount(Math.floor(count + 1))"
                     @contextmenu.prevent
                 >
                     <svg
@@ -172,7 +208,7 @@ function handleApplyCalculated({
                     type="number"
                     inputmode="decimal"
                     step="any"
-                    :modelValue="quantity"
+                    :modelValue="count"
                     @blur="
                         (e: Event) =>
                             handleUpdateQuantity(e.target as HTMLInputElement)
@@ -183,12 +219,12 @@ function handleApplyCalculated({
                 <AppInput
                     :class="[
                         'bg-secondary invalid:text-red-600 invalid:saturate-200',
-                        unit ? 'pr-10' : '',
+                        packageLabel ? 'pr-16' : unit ? 'pr-10' : '',
                     ]"
                     type="number"
                     inputmode="decimal"
                     :placeholder="lastPriceFormatted"
-                    :modelValue="unitPrice || ''"
+                    :modelValue="toPackagePrice(unitPrice) || ''"
                     @input="handleUnitPriceInput"
                     @blur="handleMaybeChecked"
                     min="0"
@@ -198,11 +234,17 @@ function handleApplyCalculated({
                 <span
                     v-if="unit"
                     class="absolute top-1/2 -translate-y-1/2 right-2 text-xs text-muted-foreground pointer-events-none"
-                    >/{{ unit }}</span
+                    >/{{ packageLabel || unit }}</span
                 >
             </div>
 
-            <UnitPriceCalculator :unit="unit" @apply="handleApplyCalculated" />
+            <UnitPriceCalculator
+                :unit="unit"
+                :currentCount="count"
+                :currentSize="size"
+                @apply="handleApplyCalculated"
+                @loose="packageSize = null"
+            />
         </div>
     </div>
 </template>

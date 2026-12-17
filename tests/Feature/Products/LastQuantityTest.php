@@ -199,3 +199,107 @@ test('migration keeps only quantities chosen for required products', function ()
         ->and($default->fresh()->required_quantity)->toBeNull()
         ->and($stale->fresh()->required_quantity)->toBeNull();
 });
+
+/*
+ * Products bought in packages (5 pouches of 22 g) are counted in packages:
+ * the item keeps the package size in the product's unit, and the quantity
+ * stays in kg/L so prices remain comparable.
+ */
+
+function tunaPouches(User $user, array $attrs = []): Product
+{
+    $product = Product::factory()->create([
+        'owner_id' => $user->id,
+        'name' => 'Atún',
+        'unit' => 'kg',
+        ...$attrs,
+    ]);
+    purchase($product, '2026-01-01', 0.11, 727.2727)
+        ->update(['package_size' => 0.022]);
+
+    return $product;
+}
+
+test('an item update saves and clears its package size', function () {
+    $item = purchase($this->product, '2026-01-01', 1);
+    $url = route('shopping-days.items.update', [$item->shopping_day_id, $item]);
+
+    $this->actingAs($this->user)
+        ->patch($url, ['quantity' => 0.11, 'packageSize' => 0.022])
+        ->assertSessionHasNoErrors();
+    expect($item->fresh())->package_size->toBe(0.022)->quantity->toBe(0.11);
+
+    // Other changes keep it
+    $this->patch($url, ['quantity' => 0.132]);
+    expect($item->fresh()->package_size)->toBe(0.022);
+
+    $this->patch($url, ['packageSize' => null]);
+    expect($item->fresh()->package_size)->toBeNull();
+
+    $this->patch($url, ['packageSize' => 0])->assertSessionHasErrors('packageSize');
+});
+
+test('home includes the last package size, only for products with unit', function () {
+    $product = tunaPouches($this->user, ['name' => 'Aaa']);
+
+    $this->actingAs($this->user)->get(route('home'))
+        ->assertInertia(fn ($page) => $page->where('products.0.lastPackageSize', 0.022));
+
+    $product->update(['unit' => null]);
+
+    $this->get(route('home'))
+        ->assertInertia(fn ($page) => $page->missing('products.0.lastPackageSize'));
+});
+
+test('a started day repeats the packages of the last purchase', function () {
+    tunaPouches($this->user, ['is_required' => true]);
+
+    $this->actingAs($this->user)
+        ->post(route('users.shopping-days.store', $this->user), ['date' => now()->toDateString()]);
+
+    expect(ShoppingDayItem::query()->whereNull('unit_price')->sole())
+        ->quantity->toBe(0.11)
+        ->package_size->toBe(0.022);
+});
+
+test('the quantity chosen in the checklist counts packages', function () {
+    tunaPouches($this->user, ['is_required' => true, 'required_quantity' => 6]);
+
+    $this->actingAs($this->user)
+        ->post(route('users.shopping-days.store', $this->user), ['date' => now()->toDateString()]);
+
+    expect(ShoppingDayItem::query()->whereNull('unit_price')->sole())
+        ->quantity->toBe(0.132)
+        ->package_size->toBe(0.022);
+});
+
+test('products added to a day keep their package size', function () {
+    $product = tunaPouches($this->user);
+    $days = ShoppingDay::factory(3)->create(['owner_id' => $this->user->id, 'date' => '2026-02-01']);
+
+    $this->actingAs($this->user);
+    $this->post(route('shopping-days.products.create', $days[0]), ['name' => 'Atún']);
+    $this->patch(route('shopping-days.update', $days[1]), ['products' => [$product->id]]);
+    $this->post(route('shopping-days.items.store', $days[2]), [
+        'product_id' => $product->id, 'index' => 0, 'items' => [],
+    ]);
+
+    $days->each(fn ($day) => expect($day->items()->first()?->package_size)->toBe(0.022));
+});
+
+test('pending packages are preserved as a number of packages', function () {
+    $product = tunaPouches($this->user);
+    $day = ShoppingDay::factory()->create(['owner_id' => $this->user->id, 'date' => '2026-02-01']);
+    ShoppingDayItem::factory()->create([
+        'shopping_day_id' => $day->id,
+        'product_id' => $product->id,
+        'unit_price' => null,
+        'quantity' => 0.066,
+        'package_size' => 0.022,
+    ]);
+
+    $this->actingAs($this->user)
+        ->post(route('shopping-days.preserve-pending', $day));
+
+    expect($product->fresh())->is_required->toBeTrue()->required_quantity->toBe(3);
+});

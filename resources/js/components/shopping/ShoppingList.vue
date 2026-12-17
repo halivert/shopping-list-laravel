@@ -62,6 +62,7 @@ watchEffect(() => {
 const { queue: queueItemUpdate } = useQueuedUpdates<{
     unitPrice: number
     quantity: number
+    packageSize: number | null
     pricedAt: string
 }>((itemId) =>
     route("shopping-days.items.update", {
@@ -97,6 +98,10 @@ function handleUpdateQuantity(itemId: string, quantity: number) {
     queueItemUpdate(itemId, { quantity })
 }
 
+function handleUpdatePackageSize(itemId: string, packageSize: number | null) {
+    queueItemUpdate(itemId, { packageSize })
+}
+
 const echoUpdated = useEcho<{ shoppingDayItem: ShoppingDayItem }>(
     `shopping-day-updated.${props.shoppingDay.id}`,
     "Shopping\\Events\\ShoppingDayItemUpdated",
@@ -109,6 +114,7 @@ const echoUpdated = useEcho<{ shoppingDayItem: ShoppingDayItem }>(
             }
 
             model.value[index].quantity = shoppingDayItem.quantity
+            model.value[index].packageSize = shoppingDayItem.packageSize
             model.value[index].unitPrice = shoppingDayItem.unitPrice
         }
     }
@@ -151,11 +157,15 @@ onUnmounted(() => {
                 <ShoppingListItem
                     v-model:unitPrice="item.unitPrice"
                     v-model:quantity="item.quantity"
+                    v-model:packageSize="item.packageSize"
                     v-model:checked="item.checked"
                     :lastPrice="item.product.lastPrice"
                     :unit="item.product.unit"
                     @update:unitPrice="handleUpdateUnitPrice(item.id, $event)"
                     @update:quantity="handleUpdateQuantity(item.id, $event)"
+                    @update:packageSize="
+                        handleUpdatePackageSize(item.id, $event)
+                    "
                 >
                     {{ item.product.name }}
                 </ShoppingListItem>

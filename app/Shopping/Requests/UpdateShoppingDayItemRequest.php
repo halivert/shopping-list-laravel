@@ -32,7 +32,9 @@ class UpdateShoppingDayItemRequest extends FormRequest
                 'date',
                 'before_or_equal:'.now()->addMinutes(5)->toIso8601String(),
             ],
-            'quantity' => 'sometimes|numeric'
+            'quantity' => 'sometimes|numeric',
+            // In the product's unit; the minimum is the column's precision
+            'packageSize' => 'sometimes|nullable|numeric|min:0.0001',
         ];
     }
 }

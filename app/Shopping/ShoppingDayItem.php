@@ -21,6 +21,7 @@ class ShoppingDayItem extends Model
         'index',
         'unit_price',
         'quantity',
+        'package_size',
         'purchased_at',
     ];
 
@@ -34,6 +35,7 @@ class ShoppingDayItem extends Model
             'index' => 'integer',
             'unit_price' => 'double',
             'quantity' => 'double',
+            'package_size' => 'double',
             'purchased_at' => 'datetime',
         ];
     }

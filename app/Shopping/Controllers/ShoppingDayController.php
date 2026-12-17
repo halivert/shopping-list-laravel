@@ -82,6 +82,7 @@ class ShoppingDayController extends Controller
                         'index' => $shoppingDay->itemIndexFor($product)
                             ?? $shoppingDay->unsortedItemIndex(),
                         'quantity' => $product->quantityToBuy(),
+                        'package_size' => $product->getLastPackageSize(),
                     ]
                 );
 
@@ -151,10 +152,7 @@ class ShoppingDayController extends Controller
         ])->orderBy('search_index')->get();
 
         $products->each(function (Product $product) use ($shoppingDay) {
-            $product->lastPrice = $product
-                ->getLastPrice($shoppingDay->date);
-            $product->lastQuantity = $product
-                ->getLastQuantity($shoppingDay->date);
+            $product->appendLastPurchase($shoppingDay->date);
         });
 
         return Inertia::render('shopping/ShoppingDayEdit', [
@@ -275,6 +273,7 @@ class ShoppingDayController extends Controller
                     ?? $shoppingDay->unsortedItemIndex(),
                 'name' => $product->name,
                 'quantity' => $product->defaultQuantityFor($shoppingDay),
+                'package_size' => $product->getLastPackageSize($shoppingDay->date),
             ]
         );
 

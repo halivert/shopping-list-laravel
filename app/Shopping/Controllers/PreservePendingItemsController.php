@@ -21,13 +21,22 @@ class PreservePendingItemsController extends Controller
         DB::transaction(function () use ($shoppingDay) {
             $pendingItems = $shoppingDay->items()
                 ->whereNull('unit_price')
+                ->with('product.shoppingDayItems.shoppingDay')
                 ->get();
 
             $pendingItems->each(function (ShoppingDayItem $item) {
+                // The checklist counts packages when the product's last
+                // purchase was packaged, see Product::quantityToBuy()
+                $count = round(
+                    ($item->quantity ?? 1)
+                        / ($item->product->getLastPackageSize() ?? 1),
+                    2
+                );
+
                 $item->product->update([
                     'is_required' => true,
                     // Products are required in whole units: 0.5 kg → 1
-                    'required_quantity' => max(1, (int) ceil($item->quantity ?? 1)),
+                    'required_quantity' => max(1, (int) ceil($count)),
                 ]);
             });
         });

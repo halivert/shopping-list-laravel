@@ -11,7 +11,7 @@ import AppInput from "@/components/ui/input/Input.vue"
 import AppLabel from "@/components/ui/label/Label.vue"
 import PriceChart from "@/components/products/PriceChart.vue"
 import ConfirmDialog from "@/components/ConfirmDialog.vue"
-import { quantityToBuy } from "@/composables/productHelpers"
+import { checklistCount, formatPackageSize } from "@/composables/productHelpers"
 import { formatCurrency, formatDate } from "@/composables/formatHelpers"
 
 const props = defineProps<{
@@ -78,7 +78,12 @@ function deleteProduct() {
 const durationLabel = computed(() => {
     if (props.stats.estimatedDuration === null) return null
     const days = Math.round(props.stats.estimatedDuration)
-    return `Comprar ${quantityToBuy(props.product)} rinde ~${days} días`
+    const { unit, lastPackageSize } = props.product
+    const size =
+        unit && lastPackageSize
+            ? ` × ${formatPackageSize(lastPackageSize, unit)}`
+            : ""
+    return `Comprar ${checklistCount(props.product)}${size} rinde ~${days} días`
 })
 
 // ── Price chart points ────────────────────────────────────────────────────────

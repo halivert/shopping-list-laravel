@@ -8,4 +8,6 @@ export interface ShoppingDayItem {
     index: number
     unitPrice: number
     quantity: number
+    /** In the product's unit (0.022 kg); null when bought loose */
+    packageSize: number | null
 }

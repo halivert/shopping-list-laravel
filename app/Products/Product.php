@@ -84,6 +84,25 @@ class Product extends Model
     }
 
     /**
+     * Content of each package in the last purchase, in the product's unit.
+     * Null when it was bought loose or the product has no unit.
+     */
+    public function getLastPackageSize(?Carbon $date = null): float | null
+    {
+        return $this->unit ? $this->lastPurchase($date)?->package_size : null;
+    }
+
+    /**
+     * Sets the last purchase attributes that ProductResource includes.
+     */
+    public function appendLastPurchase(?Carbon $date = null): void
+    {
+        $this->lastPrice = $this->getLastPrice($date);
+        $this->lastQuantity = $this->getLastQuantity($date);
+        $this->lastPackageSize = $this->getLastPackageSize($date);
+    }
+
+    /**
      * Most recent item bought (priced) before $date, now by default.
      */
     private function lastPurchase(?Carbon $date = null): ?ShoppingDayItem
@@ -99,13 +118,18 @@ class Product extends Model
     }
 
     /**
-     * Quantity to buy from the checklist: the chosen one or, by default, the
-     * last one bought. Kept in sync with the frontend's quantityToBuy()
+     * Quantity to buy from the checklist, in the product's unit: the chosen
+     * one (a number of packages for products bought in packages) or, by
+     * default, the last one bought. Kept in sync with the frontend's quantityToBuy()
      * (resources/js/composables/productHelpers.ts).
      */
     public function quantityToBuy(): float
     {
-        return $this->required_quantity ?? $this->getLastQuantity() ?? 1;
+        if ($this->required_quantity !== null) {
+            return $this->required_quantity * ($this->getLastPackageSize() ?? 1);
+        }
+
+        return $this->getLastQuantity() ?? 1;
     }
 
     /**

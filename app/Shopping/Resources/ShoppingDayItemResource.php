@@ -25,6 +25,7 @@ class ShoppingDayItemResource extends JsonResource
             'index' => $this->index,
             'unitPrice' => $this->unit_price,
             'quantity' => $this->quantity,
+            'packageSize' => $this->package_size,
         ];
     }
 }

@@ -3,7 +3,10 @@ import { useForm } from "@inertiajs/vue3"
 
 import type { Product } from "@/types/Product"
 import type { User } from "@/types"
-import { quantityToBuy } from "@/composables/productHelpers"
+import {
+    checklistCount,
+    formatPackageSize,
+} from "@/composables/productHelpers"
 import AppInput from "@/components/ui/input/Input.vue"
 import AppButton from "@/components/ui/button/Button.vue"
 import AppCheckbox from "@/components/ui/checkbox/Checkbox.vue"
@@ -60,7 +63,7 @@ function handleRequiredChange(product: Product, checked: boolean) {
 
 function decrementQuantity(product: Product) {
     // Back to whole units when the last purchase was e.g. 1.35 kg
-    const next = Math.ceil(quantityToBuy(product) - 1)
+    const next = Math.ceil(checklistCount(product) - 1)
     if (next < 1) return
     if ("vibrate" in navigator) navigator.vibrate(50)
     emit("changeQuantity", product.id, next)
@@ -68,7 +71,7 @@ function decrementQuantity(product: Product) {
 
 function incrementQuantity(product: Product) {
     if ("vibrate" in navigator) navigator.vibrate(50)
-    emit("changeQuantity", product.id, Math.floor(quantityToBuy(product) + 1))
+    emit("changeQuantity", product.id, Math.floor(checklistCount(product) + 1))
 }
 </script>
 
@@ -107,7 +110,7 @@ function incrementQuantity(product: Product) {
                     <button
                         type="button"
                         class="size-9 rounded bg-secondary disabled:opacity-30 disabled:cursor-not-allowed p-1.5"
-                        :disabled="quantityToBuy(product) <= 1"
+                        :disabled="checklistCount(product) <= 1"
                         @click="decrementQuantity(product)"
                     >
                         <svg
@@ -127,7 +130,21 @@ function incrementQuantity(product: Product) {
                     </button>
 
                     <span class="min-w-6 text-center text-sm tabular-nums">
-                        {{ quantityToBuy(product) }}
+                        {{ checklistCount(product) }}<span
+                            v-if="product.unit && product.lastPackageSize"
+                            class="block text-xs text-muted-foreground whitespace-nowrap"
+                            >×
+                            {{
+                                formatPackageSize(
+                                    product.lastPackageSize,
+                                    product.unit
+                                )
+                            }}</span
+                        ><span
+                            v-else-if="product.unit"
+                            class="text-xs text-muted-foreground"
+                            >{{ " " + product.unit }}</span
+                        >
                     </span>
 
                     <button

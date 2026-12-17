@@ -8,7 +8,7 @@ import type { User } from "@/types"
 import type { Store } from "@/types/Store"
 import AppButton from "@/components/ui/button/Button.vue"
 import ProductChecklist from "@/components/products/ProductChecklist.vue"
-import { quantityToBuy } from "@/composables/productHelpers"
+import { checklistCount, quantityToBuy } from "@/composables/productHelpers"
 import { useQueuedUpdates } from "@/composables/useQueuedUpdates"
 import { formatCurrency, toLocalDateString } from "@/composables/formatHelpers"
 
@@ -50,7 +50,7 @@ const articleCount = computed(() => requiredItems.value.length)
 
 const totalUnits = computed(() => {
     const units = requiredItems.value.reduce(
-        (sum, p) => sum + quantityToBuy(p),
+        (sum, p) => sum + checklistCount(p),
         0
     )
 

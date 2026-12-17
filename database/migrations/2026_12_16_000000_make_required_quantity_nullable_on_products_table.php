@@ -8,7 +8,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Null means no quantity was chosen: the last one bought is used.
+     * - products.required_quantity: null means no quantity was chosen, so
+     *   the last one bought is used.
+     * - shopping_day_items.package_size: content of each package in the
+     *   product's unit (a 22 g pouch is 0.022 kg), null when bought loose.
      */
     public function up(): void
     {
@@ -17,6 +20,10 @@ return new class extends Migration
         });
 
         $this->clearDefaults();
+
+        Schema::table('shopping_day_items', function (Blueprint $table) {
+            $table->decimal('package_size', 9, 4)->nullable();
+        });
     }
 
     /**
@@ -33,6 +40,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        Schema::table('shopping_day_items', function (Blueprint $table) {
+            $table->dropColumn('package_size');
+        });
+
         DB::table('products')
             ->whereNull('required_quantity')
             ->update(['required_quantity' => 1]);

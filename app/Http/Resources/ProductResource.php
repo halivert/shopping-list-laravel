@@ -24,6 +24,7 @@ class ProductResource extends JsonResource
             'lastPrice' => $this->whenNotNull($this->lastPrice),
             'lastQuantity' => $this->whenNotNull($this->lastQuantity),
             'isRequired' => $this->is_required,
+            'lastPackageSize' => $this->whenNotNull($this->lastPackageSize),
             // Null when none was chosen: defaults to the last quantity
             'requiredQuantity' => $this->required_quantity,
         ];

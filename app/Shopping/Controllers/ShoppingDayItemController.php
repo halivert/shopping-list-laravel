@@ -43,6 +43,7 @@ class ShoppingDayItemController extends Controller
                 'product_id' => $product->id,
                 'index' => $attrs['index'],
                 'quantity' => $product->defaultQuantityFor($shoppingDay),
+                'package_size' => $product->getLastPackageSize($shoppingDay->date),
             ]);
 
             $originalItems = $shoppingDay->items;
@@ -90,6 +91,11 @@ class ShoppingDayItemController extends Controller
                 $attrs,
                 'quantity',
                 $shoppingDayItem->quantity
+            ),
+            'package_size' => Arr::get(
+                $attrs,
+                'packageSize',
+                $shoppingDayItem->package_size
             ),
         ]);
 

@@ -14,14 +14,23 @@ import DialogHeader from "@/components/ui/dialog/DialogHeader.vue"
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue"
 import DialogTrigger from "@/components/ui/dialog/DialogTrigger.vue"
 import { formatCurrency } from "@/composables/formatHelpers"
+import { round4 } from "@/composables/productHelpers"
 import { PRODUCT_UNITS } from "@/types/Product"
 
 const props = defineProps<{
     unit?: string | null
+    /** Current packages of the item, when it has a package size */
+    currentCount?: number
+    currentSize?: number | null
 }>()
 
 const emit = defineEmits<{
-    apply: [{ unitPrice: number; quantity: number }]
+    /** packageSize is in the product's unit; null for products without unit */
+    apply: [
+        { unitPrice: number; quantity: number; packageSize: number | null },
+    ]
+    /** The item is no longer bought in packages */
+    loose: []
 }>()
 
 // ── Unit conversion ──────────────────────────────────────────────────────────
@@ -61,9 +70,15 @@ const price = ref<number>()
 const priceMode = ref<PriceMode>("each")
 
 function resetForm() {
-    packages.value = 1
-    packageSize.value = undefined
+    packages.value = (props.currentSize && props.currentCount) || 1
     packageUnit.value = packageUnitOptions.value[0] ?? ""
+    packageSize.value =
+        props.currentSize && productUnit.value
+            ? round4(
+                  props.currentSize /
+                      PACKAGE_UNITS[productUnit.value][packageUnit.value]
+              )
+            : undefined
     price.value = undefined
     priceMode.value = "each"
 }
@@ -75,23 +90,23 @@ function onOpenChange(next: boolean) {
 
 // ── Result ────────────────────────────────────────────────────────────────────
 
-// Match the database precision: decimal(9, 4) for quantity and unit price.
-function round4(n: number): number {
-    return Math.round(n * 10_000) / 10_000
-}
-
 const result = computed(() => {
     if (!packages.value || packages.value <= 0 || !price.value) return null
 
     // Without a unit the product is counted in pieces: 3 cans → quantity 3.
     let quantity = packages.value
+    let size: number | null = null
 
     if (productUnit.value) {
         if (!packageSize.value || packageSize.value <= 0) return null
 
         const factor =
             PACKAGE_UNITS[productUnit.value][packageUnit.value] ?? 1
-        quantity = packages.value * packageSize.value * factor
+        // Rounded as it is saved, so quantity / size is a whole number
+        size = round4(packageSize.value * factor)
+        if (!size) return null
+
+        quantity = packages.value * size
     }
 
     const total =
@@ -103,6 +118,7 @@ const result = computed(() => {
     return {
         unitPrice: round4(unitPrice),
         quantity: round4(quantity),
+        packageSize: size,
         total,
     }
 })
@@ -112,7 +128,13 @@ function handleApply() {
     emit("apply", {
         unitPrice: result.value.unitPrice,
         quantity: result.value.quantity,
+        packageSize: result.value.packageSize,
     })
+    open.value = false
+}
+
+function handleLoose() {
+    emit("loose")
     open.value = false
 }
 </script>
@@ -244,6 +266,16 @@ function handleApply() {
                     </dd>
                 </dl>
             </div>
+
+            <AppButton
+                v-if="props.currentSize && productUnit"
+                type="button"
+                variant="link"
+                class="justify-self-start px-0"
+                @click="handleLoose"
+            >
+                Es a granel: usar {{ unit }} en lugar de paquetes
+            </AppButton>
 
             <DialogFooter class="gap-2">
                 <DialogClose as-child>

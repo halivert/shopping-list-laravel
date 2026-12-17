@@ -61,8 +61,7 @@ class ProductsShareController extends Controller
             ->orderBy('name')->get();
 
         $products->each(function (Product $product) {
-            $product->lastPrice = $product->getLastPrice();
-            $product->lastQuantity = $product->getLastQuantity();
+            $product->appendLastPurchase();
         });
 
         $lastAccessibleFiveShoppingDays = $accessible?->shoppingDays()
