@@ -42,7 +42,7 @@ class ShoppingDayItemController extends Controller
             $newItem = $shoppingDay->items()->create([
                 'product_id' => $product->id,
                 'index' => $attrs['index'],
-                'quantity' => str($product->name)->after('-')->toInteger() ?: 1,
+                'quantity' => $product->defaultQuantityFor($shoppingDay),
             ]);
 
             $originalItems = $shoppingDay->items;

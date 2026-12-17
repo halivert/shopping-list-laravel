@@ -73,6 +73,7 @@ class ShoppingDayController extends Controller
             if (! ($attrs['empty'] ?? false)) {
                 $requiredProducts = $owner->products()
                     ->where('is_required', true)
+                    ->with('shoppingDayItems.shoppingDay')
                     ->get();
 
                 $itemsToCreate = $requiredProducts->map(
@@ -80,7 +81,7 @@ class ShoppingDayController extends Controller
                         'product_id' => $product->id,
                         'index' => $shoppingDay->itemIndexFor($product)
                             ?? $shoppingDay->unsortedItemIndex(),
-                        'quantity' => $product->required_quantity,
+                        'quantity' => $product->quantityToBuy(),
                     ]
                 );
 
@@ -88,7 +89,11 @@ class ShoppingDayController extends Controller
 
                 $owner->products()
                     ->where('is_required', true)
-                    ->update(['is_required' => false]);
+                    ->update([
+                        'is_required' => false,
+                        // The choice was for this trip only
+                        'required_quantity' => null,
+                    ]);
             }
 
             return $shoppingDay;
@@ -148,6 +153,8 @@ class ShoppingDayController extends Controller
         $products->each(function (Product $product) use ($shoppingDay) {
             $product->lastPrice = $product
                 ->getLastPrice($shoppingDay->date);
+            $product->lastQuantity = $product
+                ->getLastQuantity($shoppingDay->date);
         });
 
         return Inertia::render('shopping/ShoppingDayEdit', [
@@ -257,7 +264,9 @@ class ShoppingDayController extends Controller
         $productIdsToCreate = $productIds->diff($currentItemsProduct);
 
         /** @var Collection<int, Product> */
-        $dbProducts = Product::query()->find($productIdsToCreate);
+        $dbProducts = Product::query()
+            ->with('shoppingDayItems.shoppingDay')
+            ->find($productIdsToCreate);
 
         $itemsToCreate = $dbProducts->map(
             fn($product) => [
@@ -265,8 +274,7 @@ class ShoppingDayController extends Controller
                 'index' => $shoppingDay->itemIndexFor($product)
                     ?? $shoppingDay->unsortedItemIndex(),
                 'name' => $product->name,
-                'quantity' => str($product->name)
-                    ->after('-')->toInteger() ?: 1,
+                'quantity' => $product->defaultQuantityFor($shoppingDay),
             ]
         );
 

@@ -22,7 +22,9 @@ class ProductResource extends JsonResource
             'searchIndex' => $this->whenNotNull($this->search_index),
             'shoppingIndex' => $this->whenNotNull($this->shopping_index),
             'lastPrice' => $this->whenNotNull($this->lastPrice),
+            'lastQuantity' => $this->whenNotNull($this->lastQuantity),
             'isRequired' => $this->is_required,
+            // Null when none was chosen: defaults to the last quantity
             'requiredQuantity' => $this->required_quantity,
         ];
     }

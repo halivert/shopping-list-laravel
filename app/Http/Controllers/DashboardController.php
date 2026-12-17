@@ -19,6 +19,7 @@ class DashboardController extends Controller
 
         $products->each(function (Product $product) {
             $product->lastPrice = $product->getLastPrice();
+            $product->lastQuantity = $product->getLastQuantity();
         });
 
         return Inertia::render('Dashboard', [

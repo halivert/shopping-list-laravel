@@ -10,6 +10,7 @@ import { ShoppingDay } from "@/types/ShoppingDay"
 const model = defineModel<(ShoppingDayItem & { checked: boolean })[]>()
 const total = defineModel<number>("total")
 const calculatedTotal = defineModel<number>("calculatedTotal")
+const estimatedTotal = defineModel<number>("estimatedTotal")
 
 const props = withDefaults(
     defineProps<{
@@ -29,6 +30,7 @@ const computedItems = computed(
 watchEffect(() => {
     let currentTotal = 0
     let prevTotal = 0
+    let expectedTotal = 0
 
     for (const item of model.value ?? []) {
         if (Number.isNaN(item.unitPrice) || Number.isNaN(item.quantity)) {
@@ -39,6 +41,10 @@ watchEffect(() => {
 
         currentTotal += item.unitPrice * item.quantity
 
+        // Real price once filled in, the last one paid until then
+        expectedTotal +=
+            (item.unitPrice || item.product.lastPrice || 0) * item.quantity
+
         if (hasPrice) {
             prevTotal += (item.product.lastPrice ?? item.unitPrice) * item.quantity
         }
@@ -46,6 +52,7 @@ watchEffect(() => {
 
     total.value = currentTotal
     calculatedTotal.value = prevTotal
+    estimatedTotal.value = expectedTotal
 })
 
 // ── Saving item changes ───────────────────────────────────────────────────────

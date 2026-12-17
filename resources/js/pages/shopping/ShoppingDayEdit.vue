@@ -11,6 +11,7 @@ import type { ShoppingDay } from "@/types/ShoppingDay"
 import AppButton from "@/components/ui/button/Button.vue"
 import NewProductInput from "@/components/shopping/NewProductInput.vue"
 import { formatCurrency, formatShoppingDay } from "@/composables/formatHelpers"
+import { defaultQuantity } from "@/composables/productHelpers"
 import { useCreateNewProductToShoppingDay } from "@/composables/useCreateNewProductToShoppingDay"
 import { useEditShoppingDay } from "@/composables/useEditShoppingDay"
 import EditShoppingDayDateInput from "@/components/shopping/EditShoppingDayDateInput.vue"
@@ -103,15 +104,20 @@ const {
     computed(() => ({ products: updateProductsForm.products }))
 )
 
+// Items already in the day count with their own quantity and, once filled in,
+// their real price
 const estimatedTotal = computed(() =>
     updateProductsForm.products.reduce((total, id) => {
         const product = props.products.find((product) => product.id === id)
-        if (!product || !product.lastPrice) return total
+        if (!product) return total
 
-        const quantity = parseInt(product.name.split("-").at(1) ?? "")
-        if (Number.isNaN(quantity)) return total + product.lastPrice
+        const item = props.shoppingDay.items?.find(
+            (item) => item.product.id === id
+        )
+        const price = item?.unitPrice || product.lastPrice || 0
+        const quantity = item?.quantity ?? defaultQuantity(product)
 
-        return total + product.lastPrice * quantity
+        return total + price * quantity
     }, 0)
 )
 </script>

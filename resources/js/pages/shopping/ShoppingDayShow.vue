@@ -51,6 +51,7 @@ function setLearnOrder(value: boolean) {
 
 const total = ref(0)
 const calculatedTotal = ref(0)
+const estimatedTotal = ref(0)
 const hideChecked = ref(false)
 
 const totalDiff = computed(() => total.value - calculatedTotal.value)
@@ -150,6 +151,12 @@ const { form: productForm, handleSubmit: handleNewProduct } =
                 <span class="flex flex-col min-w-0">
                     <span>Total: <span>{{ formatCurrency(total) }}</span></span>
                     <span
+                        v-if="estimatedTotal > 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Total estimado: {{ formatCurrency(estimatedTotal) }}
+                    </span>
+                    <span
                         v-if="calculatedTotal > 0 && totalDiff !== 0"
                         :class="[
                             'text-sm font-medium',
@@ -176,6 +183,7 @@ const { form: productForm, handleSubmit: handleNewProduct } =
                 v-model="items"
                 v-model:total="total"
                 v-model:calculatedTotal="calculatedTotal"
+                v-model:estimatedTotal="estimatedTotal"
                 :shoppingDay="shoppingDay"
                 :hideChecked="hideChecked"
             />

@@ -42,14 +42,19 @@ class NewProductToShoppingDayController extends Controller
                     [
                         'index' => $shoppingDay->itemIndexFor($product)
                             ?? ($lastItem?->index ? $lastItem->index + 1 : 0),
-                        'quantity' => str($product->name)->after('-')
-                            ->toInteger() ?: 1,
+                        'quantity' => $product->defaultQuantityFor($shoppingDay),
                     ]
                 );
             }
         );
 
-        broadcast(new ShoppingDayItemCreated($shoppingDayItem->load('product')))->toOthers();
+        $shoppingDayItem->load('product.shoppingDayItems.shoppingDay');
+
+        // The other phones estimate the day's total with it
+        $shoppingDayItem->product->lastPrice = $shoppingDayItem->product
+            ->getLastPrice($shoppingDay->date);
+
+        broadcast(new ShoppingDayItemCreated($shoppingDayItem))->toOthers();
 
         return $request->wantsJson()
             ? response()->json(

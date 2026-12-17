@@ -16,6 +16,8 @@ export interface Product {
     searchIndex?: number
     shoppingIndex?: number
     lastPrice?: number
+    lastQuantity?: number
     isRequired: boolean
-    requiredQuantity: number
+    /** Null when none was chosen, see quantityToBuy() */
+    requiredQuantity: number | null
 }
