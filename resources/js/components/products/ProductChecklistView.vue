@@ -8,6 +8,7 @@ import type { User } from "@/types"
 import type { Store } from "@/types/Store"
 import AppButton from "@/components/ui/button/Button.vue"
 import ProductChecklist from "@/components/products/ProductChecklist.vue"
+import { checklistCount, quantityToBuy } from "@/composables/productHelpers"
 import { useQueuedUpdates } from "@/composables/useQueuedUpdates"
 import { formatCurrency, toLocalDateString } from "@/composables/formatHelpers"
 
@@ -47,14 +48,20 @@ const requiredItems = computed(() => items.value.filter((p) => p.isRequired))
 
 const articleCount = computed(() => requiredItems.value.length)
 
-const totalUnits = computed(() =>
-    requiredItems.value.reduce((sum, p) => sum + p.requiredQuantity, 0)
-)
+const totalUnits = computed(() => {
+    const units = requiredItems.value.reduce(
+        (sum, p) => sum + checklistCount(p),
+        0
+    )
+
+    // Quantities can be fractional (kg, L): avoid 1.7300000000000002
+    return Math.round(units * 100) / 100
+})
 
 const estimatedTotal = computed(() =>
     requiredItems.value.reduce((sum, p) => {
         if (!p.lastPrice) return sum
-        return sum + p.lastPrice * p.requiredQuantity
+        return sum + p.lastPrice * quantityToBuy(p)
     }, 0)
 )
 

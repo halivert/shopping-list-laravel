@@ -10,6 +10,7 @@ import { ShoppingDay } from "@/types/ShoppingDay"
 const model = defineModel<(ShoppingDayItem & { checked: boolean })[]>()
 const total = defineModel<number>("total")
 const calculatedTotal = defineModel<number>("calculatedTotal")
+const estimatedTotal = defineModel<number>("estimatedTotal")
 
 const props = withDefaults(
     defineProps<{
@@ -29,6 +30,7 @@ const computedItems = computed(
 watchEffect(() => {
     let currentTotal = 0
     let prevTotal = 0
+    let expectedTotal = 0
 
     for (const item of model.value ?? []) {
         if (Number.isNaN(item.unitPrice) || Number.isNaN(item.quantity)) {
@@ -39,6 +41,10 @@ watchEffect(() => {
 
         currentTotal += item.unitPrice * item.quantity
 
+        // Real price once filled in, the last one paid until then
+        expectedTotal +=
+            (item.unitPrice || item.product.lastPrice || 0) * item.quantity
+
         if (hasPrice) {
             prevTotal += (item.product.lastPrice ?? item.unitPrice) * item.quantity
         }
@@ -46,6 +52,7 @@ watchEffect(() => {
 
     total.value = currentTotal
     calculatedTotal.value = prevTotal
+    estimatedTotal.value = expectedTotal
 })
 
 // ── Saving item changes ───────────────────────────────────────────────────────
@@ -55,6 +62,7 @@ watchEffect(() => {
 const { queue: queueItemUpdate } = useQueuedUpdates<{
     unitPrice: number
     quantity: number
+    packageSize: number | null
     pricedAt: string
 }>((itemId) =>
     route("shopping-days.items.update", {
@@ -90,6 +98,10 @@ function handleUpdateQuantity(itemId: string, quantity: number) {
     queueItemUpdate(itemId, { quantity })
 }
 
+function handleUpdatePackageSize(itemId: string, packageSize: number | null) {
+    queueItemUpdate(itemId, { packageSize })
+}
+
 const echoUpdated = useEcho<{ shoppingDayItem: ShoppingDayItem }>(
     `shopping-day-updated.${props.shoppingDay.id}`,
     "Shopping\\Events\\ShoppingDayItemUpdated",
@@ -102,6 +114,7 @@ const echoUpdated = useEcho<{ shoppingDayItem: ShoppingDayItem }>(
             }
 
             model.value[index].quantity = shoppingDayItem.quantity
+            model.value[index].packageSize = shoppingDayItem.packageSize
             model.value[index].unitPrice = shoppingDayItem.unitPrice
         }
     }
@@ -144,11 +157,15 @@ onUnmounted(() => {
                 <ShoppingListItem
                     v-model:unitPrice="item.unitPrice"
                     v-model:quantity="item.quantity"
+                    v-model:packageSize="item.packageSize"
                     v-model:checked="item.checked"
                     :lastPrice="item.product.lastPrice"
                     :unit="item.product.unit"
                     @update:unitPrice="handleUpdateUnitPrice(item.id, $event)"
                     @update:quantity="handleUpdateQuantity(item.id, $event)"
+                    @update:packageSize="
+                        handleUpdatePackageSize(item.id, $event)
+                    "
                 >
                     {{ item.product.name }}
                 </ShoppingListItem>

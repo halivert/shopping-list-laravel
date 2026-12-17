@@ -31,7 +31,7 @@ class ProductController extends Controller
     public function show(Product $product): Response
     {
         $product->load('shoppingDayItems.shoppingDay');
-        $product->lastPrice = $product->getLastPrice();
+        $product->appendLastPurchase();
 
         return Inertia::render('products/ProductShow', [
             'product'   => ProductResource::make($product),

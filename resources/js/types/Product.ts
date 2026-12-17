@@ -16,6 +16,10 @@ export interface Product {
     searchIndex?: number
     shoppingIndex?: number
     lastPrice?: number
+    lastQuantity?: number
+    /** In the product's unit; missing when last bought loose */
+    lastPackageSize?: number
     isRequired: boolean
-    requiredQuantity: number
+    /** Null when none was chosen, see checklistCount() */
+    requiredQuantity: number | null
 }

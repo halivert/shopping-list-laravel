@@ -3,6 +3,7 @@
 namespace App\Products;
 
 use App\Models\User;
+use App\Shopping\ShoppingDay;
 use App\Shopping\ShoppingDayItem;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -74,18 +75,72 @@ class Product extends Model
 
     public function getLastPrice(?Carbon $date = null): float | null
     {
+        return $this->lastPurchase($date)?->unit_price;
+    }
+
+    public function getLastQuantity(?Carbon $date = null): float | null
+    {
+        return $this->lastPurchase($date)?->quantity;
+    }
+
+    /**
+     * Content of each package in the last purchase, in the product's unit.
+     * Null when it was bought loose or the product has no unit.
+     */
+    public function getLastPackageSize(?Carbon $date = null): float | null
+    {
+        return $this->unit ? $this->lastPurchase($date)?->package_size : null;
+    }
+
+    /**
+     * Sets the last purchase attributes that ProductResource includes.
+     */
+    public function appendLastPurchase(?Carbon $date = null): void
+    {
+        $this->lastPrice = $this->getLastPrice($date);
+        $this->lastQuantity = $this->getLastQuantity($date);
+        $this->lastPackageSize = $this->getLastPackageSize($date);
+    }
+
+    /**
+     * Most recent item bought (priced) before $date, now by default.
+     */
+    private function lastPurchase(?Carbon $date = null): ?ShoppingDayItem
+    {
         $date ??= now();
 
         return $this->shoppingDayItems->filter(
-            function (ShoppingDayItem $shoppingDayItem) {
-                return $shoppingDayItem->unit_price;
-            }
-        )->filter(
-            fn(ShoppingDayItem $shoppingDayItem) => $shoppingDayItem
-                ->shoppingDay->date->lessThan($date)
-        )->sortByDesc(function (ShoppingDayItem $shoppingDayItem) {
-            return $shoppingDayItem->shoppingDay->date;
-        })->first()?->unit_price;
+            fn(ShoppingDayItem $item) => $item->unit_price
+                && $item->shoppingDay->date->lessThan($date)
+        )->sortByDesc(
+            fn(ShoppingDayItem $item) => $item->shoppingDay->date
+        )->first();
+    }
+
+    /**
+     * Quantity to buy from the checklist, in the product's unit: the chosen
+     * one (a number of packages for products bought in packages) or, by
+     * default, the last one bought. Kept in sync with the frontend's quantityToBuy()
+     * (resources/js/composables/productHelpers.ts).
+     */
+    public function quantityToBuy(): float
+    {
+        if ($this->required_quantity !== null) {
+            return $this->required_quantity * ($this->getLastPackageSize() ?? 1);
+        }
+
+        return $this->getLastQuantity() ?? 1;
+    }
+
+    /**
+     * Quantity of this product when added directly to a shopping day: the
+     * last one bought before it or, if never bought, the one in its name
+     * ("Huevo - 12").
+     */
+    public function defaultQuantityFor(ShoppingDay $shoppingDay): float
+    {
+        return $this->getLastQuantity($shoppingDay->date)
+            ?? (str($this->name)->after('-')->toInteger() ?: 1);
     }
 
     /**
@@ -224,8 +279,8 @@ class Product extends Model
     }
 
     /**
-     * Estimated how long one purchase (at required_quantity) will last.
-     * = days per unit * required_quantity.
+     * Estimated how long one purchase (at quantityToBuy) will last.
+     * = days per unit * quantityToBuy.
      */
     public function getEstimatedDuration(): float | null
     {
@@ -235,7 +290,7 @@ class Product extends Model
             return null;
         }
 
-        return round($daysPerUnit * $this->required_quantity, 4);
+        return round($daysPerUnit * $this->quantityToBuy(), 4);
     }
 
     public function getTotalSpent(): float
